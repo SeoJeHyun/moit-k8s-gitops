@@ -1,0 +1,68 @@
+# 주의: Secret(moit-db)은 Git에 두지 않는다.
+# 클러스터에 직접 적용한다:
+#   kubectl -n moit-demo create secret generic moit-db \
+#     --from-literal=POSTGRES_DB=moit_demo \
+--from-literal=POSTGRES_USER=moit_app --from-literal=POSTGRES_PASSWORD=<비밀번호>---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: moit-postgres-data
+  namespace: moit-demo
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: moit-postgres
+  namespace: moit-demo
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: moit-postgres
+  template:
+    metadata:
+      labels:
+        app: moit-postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:18-alpine
+          envFrom:
+            - secretRef:
+                name: moit-db
+          env:
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          ports:
+            - containerPort: 5432
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "moit_app", "-d", "moit_demo"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: moit-postgres-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: moit-postgres
+  namespace: moit-demo
+spec:
+  selector:
+    app: moit-postgres
+  ports:
+    - port: 5432
+      targetPort: 5432
