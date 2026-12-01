@@ -4,7 +4,7 @@ metadata:
   name: moit-web
   namespace: moit-demo
 spec:
-  replicas: 2
+  replicas: 1
   selector:
     matchLabels:
       app: moit-web
